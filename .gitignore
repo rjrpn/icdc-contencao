@@ -1,0 +1,21 @@
+# Saída de build
+build/
+out/
+
+# IntelliJ — config de IDE, não necessária no repo (regenerada ao abrir o projeto)
+.idea/
+*.iml
+
+# PDFs: versiona só o artigo GERADO (entregável); ignora o paper-base IEEE [1] (copyright)
+*.pdf
+!artigo/artigo-ieee.pdf
+
+# Windows/WSL: alternate data streams "*:Zone.Identifier"
+*:Zone.Identifier
+
+# Claude Code (config/contexto local)
+.claude/
+
+# Lixo de SO
+.DS_Store
+Thumbs.db

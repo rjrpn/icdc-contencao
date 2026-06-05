@@ -1,0 +1,378 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<title>Contenção de alastramento — ICDC aplicado</title>
+<script src="https://unpkg.com/cytoscape@3.28.1/dist/cytoscape.min.js"></script>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;font-family:-apple-system,"Segoe UI",Roboto,sans-serif;background:#f8fafc;color:#1e293b;display:flex;flex-direction:column;height:100vh;overflow:hidden}
+  #header{padding:14px 20px;background:#0f172a;color:#fff;border-bottom:3px solid #dc2626;display:flex;justify-content:space-between;align-items:center;gap:16px}
+  #header h1{margin:0;font-size:18px;font-weight:600}
+  #header .subtitle{font-size:12px;opacity:.7;margin-top:4px}
+  .tour-btn{background:#dc2626;color:#fff;border:none;padding:10px 18px;border-radius:6px;cursor:pointer;font-size:13px;font-weight:600;white-space:nowrap}
+  .tour-btn:hover{background:#b91c1c}
+  #toolbar{padding:10px 20px;background:#fff;border-bottom:1px solid #e2e8f0;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  .label{font-weight:600;color:#475569;font-size:13px}
+  .btn{padding:6px 12px;border:1px solid #cbd5e1;background:#fff;color:#475569;border-radius:6px;cursor:pointer;font-size:13px;font-weight:500;transition:all .15s}
+  .btn:hover{background:#f1f5f9}
+  .btn.active{background:#0f172a;color:#fff;border-color:#0f172a}
+  #main{display:flex;flex:1;min-height:0;position:relative}
+  #cy{flex:1;background:#fff}
+  #side{width:320px;padding:18px;background:#fff;border-left:1px solid #e2e8f0;overflow-y:auto}
+  #side h3{margin:18px 0 8px;font-size:13px;text-transform:uppercase;letter-spacing:.5px;color:#0f172a}
+  #side h3:first-child{margin-top:0}
+  .strat-btns{display:flex;flex-wrap:wrap;gap:6px}
+  .strat-btns .btn{padding:5px 10px;font-size:12px}
+  .strat-btns .btn.active{background:#dc2626;border-color:#dc2626}
+  #kwrap{display:flex;align-items:center;gap:10px;margin-top:12px}
+  #k{flex:1}
+  .stat{display:flex;justify-content:space-between;padding:7px 10px;background:#f8fafc;border-radius:6px;margin:5px 0;font-size:13px}
+  .stat b{font-variant-numeric:tabular-nums}
+  .stat.hl{background:#fef2f2;border-left:3px solid #dc2626}
+  .demitidos{font-size:12px;color:#475569;line-height:1.6;margin-top:6px}
+  .demitidos .chip{display:inline-block;background:#fee2e2;color:#991b1b;border-radius:4px;padding:1px 6px;margin:2px;font-weight:600}
+  #chart{width:100%;height:150px;margin-top:8px}
+  .legend{display:flex;flex-wrap:wrap;gap:6px 12px;margin-top:6px}
+  .legend .it{display:flex;align-items:center;gap:6px;font-size:11px;color:#475569}
+  .dot{width:12px;height:12px;border-radius:50%}
+  #sirbar{padding:8px 20px;background:#f1f5f9;border-bottom:1px solid #e2e8f0;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  #sirbar input[type=range]{flex:1;max-width:240px}
+  #tooltip{position:fixed;background:#fff;border:1px solid #cbd5e1;padding:9px 12px;border-radius:6px;box-shadow:0 4px 12px rgba(0,0,0,.12);pointer-events:none;visibility:hidden;opacity:0;z-index:1000;font-size:12px;transition:opacity .15s;max-width:230px}
+  #tooltip.on{visibility:visible;opacity:1}
+  #tooltip .tt{font-weight:700;margin-bottom:5px;border-bottom:1px solid #e2e8f0;padding-bottom:4px}
+  #tooltip .r{display:flex;justify-content:space-between;gap:14px}
+  #tooltip .r span:last-child{font-variant-numeric:tabular-nums;font-weight:600}
+  #banner{position:absolute;top:16px;left:50%;transform:translateX(-50%);background:#fff;border-left:4px solid #dc2626;border-radius:6px;padding:12px 16px;box-shadow:0 8px 28px rgba(0,0,0,.18);display:none;gap:14px;align-items:center;z-index:800;max-width:760px;width:calc(100% - 80px);font-size:13px;line-height:1.45}
+  #banner.on{display:flex}
+  #banner b{color:#dc2626}
+  #banner .nav{display:flex;gap:6px;align-items:center;flex-shrink:0}
+  #banner .nav button{padding:6px 12px;border:1px solid #cbd5e1;background:#fff;border-radius:4px;cursor:pointer;font-size:12px}
+  #banner .nav button.p{background:#dc2626;color:#fff;border-color:#dc2626}
+  .prog{font-family:monospace;font-size:11px;color:#64748b}
+</style>
+</head>
+<body>
+<div id="header">
+  <div><h1>Contenção de alastramento — ICDC aplicado</h1><div class="subtitle">Quem desligar para impedir um alastramento · ICDC aplicado · rede de funcionários + esquema de fraude</div></div>
+  <button id="tourBtn" class="tour-btn">▶ Tour guiado</button>
+</div>
+<div id="toolbar">
+  <span class="label">Tamanho do nó por:</span>
+  <button class="btn metric active" data-m="icdc">ICDC</button>
+  <button class="btn metric" data-m="betw">Betweenness</button>
+  <button class="btn metric" data-m="dc">Grau (DC)</button>
+  <button class="btn metric" data-m="isc">ISC</button>
+  <button class="btn metric" data-m="degree">grau bruto</button>
+  <span class="label" style="margin-left:14px">Cor:</span>
+  <button class="btn colormode active" data-c="dept">Departamento</button>
+  <button class="btn colormode" data-c="broker">Articulador</button>
+</div>
+<div id="sirbar">
+  <span class="label">Alastramento da fraude:</span>
+  <button class="btn" id="sirScenario" data-s="baseline">Cenário: SEM demissão</button>
+  <button class="btn" id="sirPlay">▶ Play</button>
+  <button class="btn" id="sirReset">⏮ Reset</button>
+  <span class="label">t=</span><input type="range" id="sirStep" min="0" value="0">
+  <span id="sirT" style="font-family:monospace;font-weight:600">0</span>
+  <span id="sirCounts" style="font-family:monospace;font-size:12px;color:#475569;margin-left:6px"></span>
+</div>
+<div id="main">
+  <div id="banner"><div id="btext" style="flex:1"></div>
+    <div class="nav"><span class="prog" id="bprog"></span>
+      <button id="bprev">← Anterior</button><button id="bnext" class="p">Próximo →</button><button id="bskip">Pular</button></div>
+  </div>
+  <div id="cy"></div>
+  <div id="side">
+    <h3>Demitir para conter</h3>
+    <div style="font-size:12px;color:#475569;margin-bottom:8px">Escolha por qual métrica priorizar as demissões e quantos desligar:</div>
+    <div class="strat-btns" id="stratBtns">
+      <button class="btn active" data-s="ICDC">ICDC</button>
+      <button class="btn" data-s="Betweenness">Betweenness</button>
+      <button class="btn" data-s="DC">DC</button>
+      <button class="btn" data-s="ISC">ISC</button>
+      <button class="btn" data-s="CLC">CLC</button>
+      <button class="btn" data-s="Aleatorio">Aleatório</button>
+    </div>
+    <div id="kwrap"><span class="label">k =</span><input type="range" id="k" min="0" value="0"><b id="kval" style="min-width:18px">0</b></div>
+    <div class="stat hl"><span>Maior componente (LCC)</span><b id="sLcc">–</b></div>
+    <div class="stat"><span>Nº de componentes</span><b id="sComp">–</b></div>
+    <div class="stat"><span>Alcance SIR da fraude</span><b id="sReach">–</b></div>
+    <div class="stat"><span>Redução do alastramento</span><b id="sRed">–</b></div>
+    <div class="demitidos" id="demList"></div>
+    <h3>LCC × nº de demissões</h3>
+    <svg id="chart" viewBox="0 0 300 150" preserveAspectRatio="xMidYMid meet"></svg>
+    <div class="legend" id="chartLeg"></div>
+    <h3>Departamentos</h3>
+    <div class="legend" id="deptLeg"></div>
+  </div>
+</div>
+<div id="tooltip"></div>
+<script>
+const DATA = {
+"maxK": 8, "n": 35,
+"nodes": [
+  {"data":{"id":"n1","label":"1","dept":"Diretoria","role":"CEO","broker":false,"degree":2,"dc":0.0588,"clc":0.0000,"isc":0.0000,"betw":84.0000,"icdc":0.0000},"position":{"x":640,"y":250}},
+  {"data":{"id":"n2","label":"2","dept":"Diretoria","role":"Diretor Fin/Compras","broker":true,"degree":4,"dc":0.1176,"clc":0.0000,"isc":4.0000,"betw":304.0000,"icdc":0.4772},"position":{"x":640,"y":410}},
+  {"data":{"id":"n3","label":"3","dept":"Diretoria","role":"Assessor","broker":false,"degree":1,"dc":0.0294,"clc":0.0000,"isc":0.0000,"betw":0.0000,"icdc":0.0000},"position":{"x":640,"y":560}},
+  {"data":{"id":"n4","label":"4","dept":"Operacoes","role":"Operador","broker":false,"degree":7,"dc":0.2059,"clc":0.7619,"isc":0.0000,"betw":70.0000,"icdc":0.0000},"position":{"x":120,"y":120}},
+  {"data":{"id":"n5","label":"5","dept":"Operacoes","role":"Operador","broker":false,"degree":7,"dc":0.2059,"clc":0.7619,"isc":0.0000,"betw":70.0000,"icdc":0.0000},"position":{"x":220,"y":130}},
+  {"data":{"id":"n6","label":"6","dept":"Operacoes","role":"Operador","broker":false,"degree":6,"dc":0.1765,"clc":1.0000,"isc":0.0000,"betw":0.0000,"icdc":0.0000},"position":{"x":110,"y":220}},
+  {"data":{"id":"n7","label":"7","dept":"Operacoes","role":"Operador","broker":false,"degree":6,"dc":0.1765,"clc":1.0000,"isc":0.0000,"betw":0.0000,"icdc":0.0000},"position":{"x":230,"y":230}},
+  {"data":{"id":"n8","label":"8","dept":"Operacoes","role":"Operador","broker":false,"degree":6,"dc":0.1765,"clc":1.0000,"isc":0.0000,"betw":0.0000,"icdc":0.0000},"position":{"x":150,"y":300}},
+  {"data":{"id":"n9","label":"9","dept":"Operacoes","role":"Operador","broker":false,"degree":6,"dc":0.1765,"clc":1.0000,"isc":0.0000,"betw":0.0000,"icdc":0.0000},"position":{"x":250,"y":310}},
+  {"data":{"id":"n10","label":"10","dept":"Operacoes","role":"Operador","broker":false,"degree":6,"dc":0.1765,"clc":1.0000,"isc":0.0000,"betw":0.0000,"icdc":0.0000},"position":{"x":180,"y":200}},
+  {"data":{"id":"n11","label":"11","dept":"Operacoes","role":"Coordenador Ops","broker":true,"degree":4,"dc":0.1176,"clc":0.1667,"isc":4.0000,"betw":215.0000,"icdc":0.7248},"position":{"x":200,"y":410}},
+  {"data":{"id":"n12","label":"12","dept":"Operacoes","role":"Terceirizado","broker":false,"degree":1,"dc":0.0294,"clc":0.0000,"isc":0.0000,"betw":0.0000,"icdc":0.0000},"position":{"x":80,"y":410}},
+  {"data":{"id":"n13","label":"13","dept":"Financeiro","role":"Analista Fin.","broker":false,"degree":3,"dc":0.0882,"clc":0.3333,"isc":0.0000,"betw":64.0000,"icdc":0.0000},"position":{"x":320,"y":140}},
+  {"data":{"id":"n14","label":"14","dept":"Financeiro","role":"Analista Fin.","broker":false,"degree":2,"dc":0.0588,"clc":1.0000,"isc":0.0000,"betw":0.0000,"icdc":0.0000},"position":{"x":400,"y":150}},
+  {"data":{"id":"n15","label":"15","dept":"Financeiro","role":"Analista Fin.","broker":false,"degree":2,"dc":0.0588,"clc":1.0000,"isc":0.0000,"betw":0.0000,"icdc":0.0000},"position":{"x":360,"y":230}},
+  {"data":{"id":"n16","label":"16","dept":"Financeiro","role":"Analista-chefe (NF)","broker":true,"degree":4,"dc":0.1176,"clc":0.0000,"isc":4.0000,"betw":312.0000,"icdc":0.6886},"position":{"x":360,"y":410}},
+  {"data":{"id":"n17","label":"17","dept":"Financeiro","role":"Estagiário","broker":false,"degree":1,"dc":0.0294,"clc":0.0000,"isc":0.0000,"betw":0.0000,"icdc":0.0000},"position":{"x":360,"y":560}},
+  {"data":{"id":"n18","label":"18","dept":"Compras","role":"Comprador","broker":false,"degree":3,"dc":0.0882,"clc":0.3333,"isc":0.0000,"betw":64.0000,"icdc":0.0000},"position":{"x":470,"y":140}},
+  {"data":{"id":"n19","label":"19","dept":"Compras","role":"Comprador","broker":false,"degree":2,"dc":0.0588,"clc":1.0000,"isc":0.0000,"betw":0.0000,"icdc":0.0000},"position":{"x":550,"y":150}},
+  {"data":{"id":"n20","label":"20","dept":"Compras","role":"Comprador","broker":false,"degree":2,"dc":0.0588,"clc":1.0000,"isc":0.0000,"betw":0.0000,"icdc":0.0000},"position":{"x":510,"y":230}},
+  {"data":{"id":"n21","label":"21","dept":"Compras","role":"Comprador-chave","broker":true,"degree":4,"dc":0.1176,"clc":0.0000,"isc":4.0000,"betw":347.0000,"icdc":0.6013},"position":{"x":510,"y":410}},
+  {"data":{"id":"n22","label":"22","dept":"Compras","role":"Assistente","broker":false,"degree":1,"dc":0.0294,"clc":0.0000,"isc":0.0000,"betw":0.0000,"icdc":0.0000},"position":{"x":510,"y":560}},
+  {"data":{"id":"n23","label":"23","dept":"Comercial","role":"Vendedor","broker":false,"degree":3,"dc":0.0882,"clc":0.3333,"isc":0.0000,"betw":64.0000,"icdc":0.0000},"position":{"x":770,"y":140}},
+  {"data":{"id":"n24","label":"24","dept":"Comercial","role":"Vendedor","broker":false,"degree":2,"dc":0.0588,"clc":1.0000,"isc":0.0000,"betw":0.0000,"icdc":0.0000},"position":{"x":850,"y":150}},
+  {"data":{"id":"n25","label":"25","dept":"Comercial","role":"Vendedor","broker":false,"degree":2,"dc":0.0588,"clc":1.0000,"isc":0.0000,"betw":0.0000,"icdc":0.0000},"position":{"x":810,"y":230}},
+  {"data":{"id":"n26","label":"26","dept":"Comercial","role":"Key Account","broker":true,"degree":4,"dc":0.1176,"clc":0.0000,"isc":4.0000,"betw":207.0000,"icdc":0.4684},"position":{"x":790,"y":410}},
+  {"data":{"id":"n27","label":"27","dept":"Comercial","role":"Estagiário","broker":false,"degree":1,"dc":0.0294,"clc":0.0000,"isc":0.0000,"betw":0.0000,"icdc":0.0000},"position":{"x":790,"y":560}},
+  {"data":{"id":"n28","label":"28","dept":"RH","role":"Analista RH","broker":false,"degree":2,"dc":0.0588,"clc":0.0000,"isc":2.0000,"betw":33.0000,"icdc":0.1409},"position":{"x":960,"y":150}},
+  {"data":{"id":"n29","label":"29","dept":"RH","role":"Analista RH","broker":false,"degree":1,"dc":0.0294,"clc":0.0000,"isc":0.0000,"betw":0.0000,"icdc":0.0000},"position":{"x":1040,"y":180}},
+  {"data":{"id":"n30","label":"30","dept":"RH","role":"Gerente RH","broker":true,"degree":4,"dc":0.1176,"clc":0.0000,"isc":4.0000,"betw":115.0000,"icdc":0.3469},"position":{"x":980,"y":410}},
+  {"data":{"id":"n31","label":"31","dept":"RH","role":"Assistente","broker":false,"degree":1,"dc":0.0294,"clc":0.0000,"isc":0.0000,"betw":0.0000,"icdc":0.0000},"position":{"x":980,"y":560}},
+  {"data":{"id":"n32","label":"32","dept":"TI","role":"Suporte","broker":false,"degree":2,"dc":0.0588,"clc":0.0000,"isc":2.0000,"betw":33.0000,"icdc":0.1324},"position":{"x":1130,"y":180}},
+  {"data":{"id":"n33","label":"33","dept":"TI","role":"Suporte","broker":false,"degree":1,"dc":0.0294,"clc":0.0000,"isc":0.0000,"betw":0.0000,"icdc":0.0000},"position":{"x":1190,"y":250}},
+  {"data":{"id":"n34","label":"34","dept":"TI","role":"Coordenador TI","broker":true,"degree":4,"dc":0.1176,"clc":0.0000,"isc":4.0000,"betw":99.0000,"icdc":0.3169},"position":{"x":1160,"y":410}},
+  {"data":{"id":"n35","label":"35","dept":"TI","role":"Estagiário","broker":false,"degree":1,"dc":0.0294,"clc":0.0000,"isc":0.0000,"betw":0.0000,"icdc":0.0000},"position":{"x":1160,"y":560}}
+],
+"edges": [
+  {"data":{"id":"e1_2","source":"n1","target":"n2"}},
+  {"data":{"id":"e1_34","source":"n1","target":"n34"}},
+  {"data":{"id":"e2_3","source":"n2","target":"n3"}},
+  {"data":{"id":"e2_21","source":"n2","target":"n21"}},
+  {"data":{"id":"e2_26","source":"n2","target":"n26"}},
+  {"data":{"id":"e4_5","source":"n4","target":"n5"}},
+  {"data":{"id":"e4_6","source":"n4","target":"n6"}},
+  {"data":{"id":"e4_7","source":"n4","target":"n7"}},
+  {"data":{"id":"e4_8","source":"n4","target":"n8"}},
+  {"data":{"id":"e4_9","source":"n4","target":"n9"}},
+  {"data":{"id":"e4_10","source":"n4","target":"n10"}},
+  {"data":{"id":"e4_11","source":"n4","target":"n11"}},
+  {"data":{"id":"e5_6","source":"n5","target":"n6"}},
+  {"data":{"id":"e5_7","source":"n5","target":"n7"}},
+  {"data":{"id":"e5_8","source":"n5","target":"n8"}},
+  {"data":{"id":"e5_9","source":"n5","target":"n9"}},
+  {"data":{"id":"e5_10","source":"n5","target":"n10"}},
+  {"data":{"id":"e5_11","source":"n5","target":"n11"}},
+  {"data":{"id":"e6_7","source":"n6","target":"n7"}},
+  {"data":{"id":"e6_8","source":"n6","target":"n8"}},
+  {"data":{"id":"e6_9","source":"n6","target":"n9"}},
+  {"data":{"id":"e6_10","source":"n6","target":"n10"}},
+  {"data":{"id":"e7_8","source":"n7","target":"n8"}},
+  {"data":{"id":"e7_9","source":"n7","target":"n9"}},
+  {"data":{"id":"e7_10","source":"n7","target":"n10"}},
+  {"data":{"id":"e8_9","source":"n8","target":"n9"}},
+  {"data":{"id":"e8_10","source":"n8","target":"n10"}},
+  {"data":{"id":"e9_10","source":"n9","target":"n10"}},
+  {"data":{"id":"e11_12","source":"n11","target":"n12"}},
+  {"data":{"id":"e11_16","source":"n11","target":"n16"}},
+  {"data":{"id":"e13_14","source":"n13","target":"n14"}},
+  {"data":{"id":"e13_15","source":"n13","target":"n15"}},
+  {"data":{"id":"e13_16","source":"n13","target":"n16"}},
+  {"data":{"id":"e14_15","source":"n14","target":"n15"}},
+  {"data":{"id":"e16_17","source":"n16","target":"n17"}},
+  {"data":{"id":"e16_21","source":"n16","target":"n21"}},
+  {"data":{"id":"e18_19","source":"n18","target":"n19"}},
+  {"data":{"id":"e18_20","source":"n18","target":"n20"}},
+  {"data":{"id":"e18_21","source":"n18","target":"n21"}},
+  {"data":{"id":"e19_20","source":"n19","target":"n20"}},
+  {"data":{"id":"e21_22","source":"n21","target":"n22"}},
+  {"data":{"id":"e23_24","source":"n23","target":"n24"}},
+  {"data":{"id":"e23_25","source":"n23","target":"n25"}},
+  {"data":{"id":"e23_26","source":"n23","target":"n26"}},
+  {"data":{"id":"e24_25","source":"n24","target":"n25"}},
+  {"data":{"id":"e26_27","source":"n26","target":"n27"}},
+  {"data":{"id":"e26_30","source":"n26","target":"n30"}},
+  {"data":{"id":"e28_29","source":"n28","target":"n29"}},
+  {"data":{"id":"e28_30","source":"n28","target":"n30"}},
+  {"data":{"id":"e30_31","source":"n30","target":"n31"}},
+  {"data":{"id":"e30_34","source":"n30","target":"n34"}},
+  {"data":{"id":"e32_33","source":"n32","target":"n33"}},
+  {"data":{"id":"e32_34","source":"n32","target":"n34"}},
+  {"data":{"id":"e34_35","source":"n34","target":"n35"}}
+],
+"rankings": {"ICDC":[11,16,21,2,26,30,34,28,32,1,3,4,5,6,7,8,9,10,12,13,14,15,17,18,19,20,22,23,24,25,27,29,31,33,35],"Betweenness":[21,16,2,11,26,30,34,1,4,5,13,18,23,28,32,3,6,7,8,9,10,12,14,15,17,19,20,22,24,25,27,29,31,33,35],"DC":[4,5,6,7,8,9,10,2,11,16,21,26,30,34,13,18,23,1,14,15,19,20,24,25,28,32,3,12,17,22,27,29,31,33,35],"ISC":[2,11,16,21,26,30,34,28,32,1,3,4,5,6,7,8,9,10,12,13,14,15,17,18,19,20,22,23,24,25,27,29,31,33,35],"CLC":[6,7,8,9,10,14,15,19,20,24,25,4,5,13,18,23,11,1,2,3,12,16,17,21,22,26,27,28,29,30,31,32,33,34,35],"Aleatorio":[4,21,23,19,24,20,5,27,25,29,14,10,22,32,6,30,18,7,34,13,9,1,33,15,8,35,17,11,28,26,3,2,31,12,16]},
+"reach": {"ICDC":[6.5433,4.9200,4.6933,4.2800,3.6967,3.3100,2.8167,2.7733,2.7167],"Betweenness":[6.7433,5.3067,4.6700,4.0867,3.8000,3.3567,3.0867,2.7500,2.8767],"DC":[6.8933,6.3200,5.1267,5.4200,4.7833,4.6533,4.8200,4.7400,3.7133],"ISC":[5.9433,5.5133,4.1233,3.5500,3.6900,3.3033,3.0067,2.5433,2.6367],"CLC":[6.7367,6.3500,5.9933,6.0233,5.9933,5.5800,5.4367,5.1000,5.1267],"Aleatorio":[6.7206,6.2824,5.8119,5.7773,5.2340,4.8209,4.5708,4.2659,4.0535]},
+"lcc": {"ICDC":[35,26,21,16,14,9,7,7,7],"Betweenness":[35,16,16,14,14,9,7,7,7],"DC":[35,34,28,28,28,28,28,28,14],"ISC":[35,19,14,14,14,9,7,7,7],"CLC":[35,34,33,32,31,30,29,28,27],"Aleatorio":[35,32,29,27,24,22,21,19,18]},
+"components": {"ICDC":[1,3,5,7,8,10,12,14,14],"Betweenness":[1,4,6,7,8,10,12,14,13],"DC":[1,1,2,2,2,2,2,1,3],"ISC":[1,3,5,7,8,10,12,14,14],"CLC":[1,1,1,1,1,1,1,1,1],"Aleatorio":[1,2,2,3,3,4,4,4,5]},
+"nodeOrder": [1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,35],
+"sir": {
+  "baseline": {"frames":["SSSSSSSSSSSSISSSSSSSSSSSSSSSSSSSSSS","SSSSSSSSSSSSISSSSSSSSSSSSSSSSSSSSSS","SSSSSSSSSSSSISSISSSSSSSSSSSSSSSSSSS","SSSSSSSSSSSSISSISSSSISSSSSSSSSSSSSS","SSSSSSSSSSSSISSISSSSISSSSSSSSSSSSSS","SISSSSSSSSSSIISISSSSRSSSSSSSSSSSSSS","SISSSSSSSSSSIISISSSSRSSSSSSSSSSSSSS","IISSSSSSSSSSIIIISSSSRSSSSSSSSSSSSSS","IISSSSSSSSSSIIIISSSSRSSSSSSSSSSSSSS","IISSSSSSSSSSIRIISSSSRSSSSSSSSSSSSSS","IISSSSSSSSSSIRIIISSSRSSSSSSSSSSSSSS","RISSSSSSSSSSIRIIISSSRSSSSSSSSSSSSSS","RISSSSSSSSSSIRIIISSSRSSSSSSSSSSSSSS","RISSSSSSSSSSRRIIRSSSRSSSSSSSSSSSSSS","RISSSSSSSSSSRRIIRSSSRSSSSSSSSSSSSSS","RISSSSSSSSISRRIIRSSSRSSSSISSSSSSSSS","RISSISSSSSRSRRIIRSSSRSSSSISSSSSSSSS","RISSISSSSSRSRRIIRSSSRSSSSISSSSSSSSS","RISSISSSSSRSRRIIRSSSRSSSSISSSISSSSS","RRSSRISSISRSRRIIRSSSRSISSIIISISSSIS","RRSSRIIIISRSRRIIRSSSRSISIIIISISISIS","RRSSRIRIIIRSRRIRRSSSRSISIRIISISISIS","RRSIRIRRIIRSRRIRRSSSRSISIRIISISISII","RRSIRIRRIIRSRRIRRSSSRSISIRIISISISRI","RRSIRIRRIIRSRRIRRSSSRSISIRIISISRSRI","RRSIRIRRIIRSRRRRRSSSRSIIIRIIIISRSRI","RRSIRIRRIIRSRRRRRSSSRSIRRRIIIISRSRI","RRSIRIRRIIRSRRRRRSSSRSIRRRIIIIIRSRI","RRSIRIRRIIRSRRRRRSSSRSRRRRRRIIIRSRI","RRSIRIRRIIRSRRRRRSSSRSRRRRRRIIRRSRI","RRSIRIRRIRRSRRRRRSSSRSRRRRRRIIRRSRI"]},
+  "contido": {"demitidos":[11,16,21], "frames":["SSSSSSSSSSXSISSXSSSSXSSSSSSSSSSSSSS","SSSSSSSSSSXSISSXSSSSXSSSSSSSSSSSSSS","SSSSSSSSSSXSISSXSSSSXSSSSSSSSSSSSSS","SSSSSSSSSSXSIISXSSSSXSSSSSSSSSSSSSS","SSSSSSSSSSXSIISXSSSSXSSSSSSSSSSSSSS","SSSSSSSSSSXSIIIXSSSSXSSSSSSSSSSSSSS","SSSSSSSSSSXSIIIXSSSSXSSSSSSSSSSSSSS","SSSSSSSSSSXSIIIXSSSSXSSSSSSSSSSSSSS","SSSSSSSSSSXSIIIXSSSSXSSSSSSSSSSSSSS","SSSSSSSSSSXSRIIXSSSSXSSSSSSSSSSSSSS","SSSSSSSSSSXSRIIXSSSSXSSSSSSSSSSSSSS","SSSSSSSSSSXSRIIXSSSSXSSSSSSSSSSSSSS","SSSSSSSSSSXSRIRXSSSSXSSSSSSSSSSSSSS","SSSSSSSSSSXSRRRXSSSSXSSSSSSSSSSSSSS","SSSSSSSSSSXSRRRXSSSSXSSSSSSSSSSSSSS","SSSSSSSSSSXSRRRXSSSSXSSSSSSSSSSSSSS","SSSSSSSSSSXSRRRXSSSSXSSSSSSSSSSSSSS","SSSSSSSSSSXSRRRXSSSSXSSSSSSSSSSSSSS","SSSSSSSSSSXSRRRXSSSSXSSSSSSSSSSSSSS","SSSSSSSSSSXSRRRXSSSSXSSSSSSSSSSSSSS","SSSSSSSSSSXSRRRXSSSSXSSSSSSSSSSSSSS","SSSSSSSSSSXSRRRXSSSSXSSSSSSSSSSSSSS","SSSSSSSSSSXSRRRXSSSSXSSSSSSSSSSSSSS","SSSSSSSSSSXSRRRXSSSSXSSSSSSSSSSSSSS","SSSSSSSSSSXSRRRXSSSSXSSSSSSSSSSSSSS","SSSSSSSSSSXSRRRXSSSSXSSSSSSSSSSSSSS","SSSSSSSSSSXSRRRXSSSSXSSSSSSSSSSSSSS","SSSSSSSSSSXSRRRXSSSSXSSSSSSSSSSSSSS","SSSSSSSSSSXSRRRXSSSSXSSSSSSSSSSSSSS","SSSSSSSSSSXSRRRXSSSSXSSSSSSSSSSSSSS","SSSSSSSSSSXSRRRXSSSSXSSSSSSSSSSSSSS"]}
+}
+};
+const PALETTE = {Diretoria:"#7c3aed",Operacoes:"#2563eb",Financeiro:"#059669",Compras:"#d97706",Comercial:"#db2777",RH:"#0891b2",TI:"#65a30d"};
+const adj = {}; DATA.nodes.forEach(n=>adj[n.data.id]=[]);
+DATA.edges.forEach(e=>{adj[e.data.source].push(e.data.target);adj[e.data.target].push(e.data.source);});
+
+const cy = cytoscape({
+  container:document.getElementById("cy"),
+  elements:{nodes:DATA.nodes,edges:DATA.edges},
+  style:[
+    {selector:"node",style:{"label":"data(label)","color":"#fff","text-valign":"center","text-halign":"center","font-weight":"700","font-size":"11px","border-width":2,"border-color":"#1e293b","width":30,"height":30,"transition-property":"background-color,opacity,width,height,border-width","transition-duration":"0.25s"}},
+    {selector:"node.broker",style:{"border-width":4,"border-color":"#0f172a","shape":"round-diamond"}},
+    {selector:"node.demitido",style:{"opacity":0.18,"border-style":"dashed","border-color":"#dc2626"}},
+    {selector:"node.sir-i",style:{"background-color":"#dc2626 !important","border-color":"#991b1b"}},
+    {selector:"node.sir-r",style:{"background-color":"#16a34a !important","border-color":"#15803d"}},
+    {selector:"node.sir-x",style:{"opacity":0.12}},
+    {selector:"edge",style:{"width":1.5,"line-color":"#cbd5e1","curve-style":"bezier"}},
+    {selector:"edge.dim",style:{"opacity":0.12}}
+  ],
+  layout:{name:"preset",padding:30},wheelSensitivity:0.25,minZoom:0.3,maxZoom:2.5
+});
+
+let metric="icdc", colorMode="dept";
+function metricVals(m){return cy.nodes().map(n=>n.data(m)).filter(Number.isFinite);}
+function sizeByMetric(m){
+  metric=m;
+  const vals=metricVals(m);const mn=Math.min(...vals),mx=Math.max(...vals),rg=(mx-mn)||1;
+  cy.nodes().forEach(n=>{const v=n.data(m);const s=26+((v-mn)/rg)*38;n.style({width:s,height:s});});
+  document.querySelectorAll(".metric").forEach(b=>b.classList.toggle("active",b.dataset.m===m));
+}
+function applyColor(){
+  cy.nodes().forEach(n=>{
+    if(colorMode==="dept") n.style("background-color",PALETTE[n.data("dept")]||"#94a3b8");
+    else n.style("background-color", n.data("broker")?"#dc2626":"#94a3b8");
+  });
+  document.querySelectorAll(".colormode").forEach(b=>b.classList.toggle("active",b.dataset.c===colorMode));
+}
+document.querySelectorAll(".metric").forEach(b=>b.onclick=()=>sizeByMetric(b.dataset.m));
+document.querySelectorAll(".colormode").forEach(b=>b.onclick=()=>{colorMode=b.dataset.c;applyColor();});
+
+// ===== Demissão / fragmentação ao vivo =====
+let strat="ICDC", kSel=0;
+document.getElementById("k").max=DATA.maxK;
+function topK(strategy,k){return DATA.rankings[strategy].slice(0,k).map(id=>"n"+id);}
+function applyDemissao(){
+  exitSir();
+  const removed=topK(strat,kSel);const rset=new Set(removed);
+  cy.nodes().forEach(n=>n.toggleClass("demitido",rset.has(n.id())));
+  cy.edges().forEach(e=>e.toggleClass("dim",rset.has(e.data("source"))||rset.has(e.data("target"))));
+  // Números vêm das curvas do Java (Aleatório = média de 50 ordens), garantindo
+  // consistência com o artigo. O conjunto esmaecido (top-k) é só ilustrativo.
+  const largest=DATA.lcc[strat][kSel], comps=DATA.components[strat][kSel], base=DATA.n;
+  document.getElementById("sLcc").textContent=largest+" / "+DATA.n+"  (-"+Math.round(100*(base-largest)/base)+"%)";
+  document.getElementById("sComp").textContent=comps;
+  const reach=DATA.reach[strat][kSel], reach0=DATA.reach["Aleatorio"][0];
+  document.getElementById("sReach").textContent=reach.toFixed(1)+" pessoas";
+  document.getElementById("sRed").textContent=kSel===0?"–":"-"+Math.round(100*(reach0-reach)/reach0)+"%";
+  // lista de demitidos
+  const dl=document.getElementById("demList");
+  dl.innerHTML = kSel===0?"<i>ninguém demitido</i>":"Demitidos: "+DATA.rankings[strat].slice(0,kSel).map(id=>{
+    const nd=DATA.nodes.find(x=>x.data.label==String(id)).data;
+    return '<span class="chip">'+id+" "+nd.role+"</span>";}).join(" ");
+  document.getElementById("kval").textContent=kSel;
+  drawChart();
+}
+document.querySelectorAll("#stratBtns .btn").forEach(b=>b.onclick=()=>{
+  strat=b.dataset.s;document.querySelectorAll("#stratBtns .btn").forEach(x=>x.classList.toggle("active",x===b));applyDemissao();});
+document.getElementById("k").oninput=e=>{kSel=+e.target.value;applyDemissao();};
+
+// ===== mini gráfico LCC × k (curvas do Java, embutidas) =====
+function lccCurve(strategy){return DATA.lcc[strategy];}
+function drawChart(){
+  const svg=document.getElementById("chart");const W=300,H=150,pad=24;
+  const series=[{name:strat,color:"#dc2626"},{name:"DC",color:"#2563eb"},{name:"Aleatorio",color:"#94a3b8"}];
+  const uniq=[...new Map(series.map(s=>[s.name,s])).values()];
+  const xs=k=>pad+(W-pad-6)*(k/DATA.maxK), ys=v=>H-pad-(H-pad-6)*(v/DATA.n);
+  let g='<line x1="'+pad+'" y1="'+(H-pad)+'" x2="'+(W-6)+'" y2="'+(H-pad)+'" stroke="#cbd5e1"/>'+
+        '<line x1="'+pad+'" y1="6" x2="'+pad+'" y2="'+(H-pad)+'" stroke="#cbd5e1"/>'+
+        '<text x="2" y="12" font-size="9" fill="#64748b">'+DATA.n+'</text>'+
+        '<text x="6" y="'+(H-pad+3)+'" font-size="9" fill="#64748b">0</text>'+
+        '<text x="'+(W-12)+'" y="'+(H-6)+'" font-size="9" fill="#64748b">k='+DATA.maxK+'</text>';
+  uniq.forEach(s=>{const c=lccCurve(s.name);let d="";c.forEach((v,k)=>d+=(k?"L":"M")+xs(k).toFixed(1)+" "+ys(v).toFixed(1)+" ");
+    g+='<path d="'+d+'" fill="none" stroke="'+s.color+'" stroke-width="2"/>';});
+  svg.innerHTML=g;
+  document.getElementById("chartLeg").innerHTML=uniq.map(s=>'<span class="it"><span class="dot" style="background:'+s.color+'"></span>'+s.name+'</span>').join("");
+}
+
+// ===== tooltip =====
+const tip=document.getElementById("tooltip");
+cy.on("mouseover","node",e=>{const d=e.target.data();
+  tip.innerHTML='<div class="tt">'+d.label+' · '+d.role+(d.broker?' ★':'')+'</div>'+
+    '<div class="r"><span>'+d.dept+'</span><span></span></div>'+
+    '<div class="r"><span>grau</span><span>'+d.degree+'</span></div>'+
+    '<div class="r"><span>DC</span><span>'+d.dc.toFixed(3)+'</span></div>'+
+    '<div class="r"><span>CLC</span><span>'+d.clc.toFixed(3)+'</span></div>'+
+    '<div class="r"><span>ISC</span><span>'+d.isc.toFixed(1)+'</span></div>'+
+    '<div class="r"><span>Betweenness</span><span>'+d.betw.toFixed(1)+'</span></div>'+
+    '<div class="r"><span>ICDC</span><span>'+d.icdc.toFixed(4)+'</span></div>';
+  tip.classList.add("on");});
+cy.on("mousemove","node",e=>{const ev=e.originalEvent;if(!ev)return;let x=ev.clientX+14,y=ev.clientY+14;
+  if(x+tip.offsetWidth>innerWidth)x=ev.clientX-tip.offsetWidth-14;if(y+tip.offsetHeight>innerHeight)y=ev.clientY-tip.offsetHeight-14;
+  tip.style.left=x+"px";tip.style.top=y+"px";});
+cy.on("mouseout","node",()=>tip.classList.remove("on"));
+
+// ===== animação SIR =====
+let scenario="baseline", sirT=0, sirTimer=null;
+function sirFrames(){return DATA.sir[scenario].frames;}
+document.getElementById("sirStep").max=sirFrames().length-1;
+function exitSir(){if(sirTimer){clearInterval(sirTimer);sirTimer=null;}cy.nodes().removeClass("sir-i sir-r sir-x");}
+function sirFrame(t){
+  const fr=sirFrames();if(t<0||t>=fr.length)return;sirT=t;
+  // limpar demissão visual ao animar
+  cy.nodes().removeClass("demitido sir-i sir-r sir-x");cy.edges().removeClass("dim");
+  const f=fr[t];let S=0,I=0,R=0,X=0;
+  for(let i=0;i<DATA.nodeOrder.length;i++){const node=cy.getElementById("n"+DATA.nodeOrder[i]);if(node.empty())continue;
+    const ch=f.charAt(i);if(ch==="I"){node.addClass("sir-i");I++;}else if(ch==="R"){node.addClass("sir-r");R++;}else if(ch==="X"){node.addClass("sir-x");X++;}else S++;}
+  document.getElementById("sirStep").value=t;document.getElementById("sirT").textContent=t;
+  document.getElementById("sirCounts").textContent="S="+S+" I="+I+" R="+R+(X?(" · demitidos="+X):"")+" · tocados="+(I+R);
+}
+function sirPlay(){const fr=sirFrames();if(sirTimer)return;if(sirT>=fr.length-1)sirT=-1;
+  sirTimer=setInterval(()=>{const fr=sirFrames();if(sirT>=fr.length-1){clearInterval(sirTimer);sirTimer=null;return;}sirFrame(sirT+1);},350);}
+document.getElementById("sirPlay").onclick=()=>{document.getElementById("sirStep").max=sirFrames().length-1;sirPlay();};
+document.getElementById("sirReset").onclick=()=>{if(sirTimer){clearInterval(sirTimer);sirTimer=null;}sirFrame(0);};
+document.getElementById("sirStep").oninput=e=>{if(sirTimer){clearInterval(sirTimer);sirTimer=null;}sirFrame(+e.target.value);};
+document.getElementById("sirScenario").onclick=()=>{
+  scenario=scenario==="baseline"?"contido":"baseline";
+  document.getElementById("sirScenario").textContent=scenario==="baseline"?"Cenário: SEM demissão":"Cenário: COM demissão (ICDC top-3)";
+  document.getElementById("sirScenario").classList.toggle("active",scenario==="contido");
+  document.getElementById("sirStep").max=sirFrames().length-1;sirFrame(0);};
+
+// ===== legendas =====
+document.getElementById("deptLeg").innerHTML=Object.entries(PALETTE).map(([d,c])=>'<span class="it"><span class="dot" style="background:'+c+'"></span>'+d+'</span>').join("")+
+  '<span class="it"><span class="dot" style="background:#dc2626;border-radius:3px"></span>♦ articulador (broker)</span>';
+
+// ===== tour =====
+const BEATS=[
+ {t:"Esta é a rede da empresa: <b>"+DATA.n+" funcionários</b> em 7 departamentos. Cada cor é um departamento; os losangos vermelhos (♦) são os <b>articuladores</b> — os únicos elos entre as panelinhas. Uma fraude começou e se alastra por conluio.",a:()=>{exitSir();strat="ICDC";kSel=0;syncStrat();applyDemissao();sizeByMetric("icdc");}},
+ {t:"<b>Sem fazer nada</b>, veja a fraude se alastrar pela rede inteira. Aperte Play na barra de cima — ela cruza de departamento em departamento <b>passando pelos articuladores</b>.",a:()=>{scenarioSet("baseline");sirFrame(0);}},
+ {t:"Tentação óbvia: <b>demitir os populares</b>. A métrica DC (grau) aponta os operadores da panelinha densa. Demita os 3 primeiros do DC…",a:()=>{exitSir();strat="DC";kSel=3;syncStrat();applyDemissao();}},
+ {t:"…e a rede <b>quase não se quebra</b>: o maior componente mal encolhe. Demitir quem tem muitos contatos <b>internos</b> não corta nenhuma ponte. Grau alto ≠ crítico.",a:()=>{strat="DC";kSel=3;syncStrat();applyDemissao();}},
+ {t:"Agora a estratégia do <b>ICDC</b>: ele combina ponte (ISC) + coesão (CLC) + distância e aponta os <b>articuladores</b>. Demita os 3 primeiros do ICDC…",a:()=>{exitSir();strat="ICDC";kSel=3;syncStrat();applyDemissao();}},
+ {t:"…e a rede <b>se fragmenta</b>: o maior componente desaba e surgem ilhas isoladas. Com as mesmas 3 demissões, o ICDC corta o conluio que o DC deixou intacto. Veja a curva LCC×k: vermelho (ICDC) despenca, azul (DC) resiste.",a:()=>{strat="ICDC";kSel=3;syncStrat();applyDemissao();}},
+ {t:"E o alastramento? <b>Cenário COM demissão (ICDC top-3)</b>: aperte Play. A fraude agora fica <b>presa</b> — os demitidos (apagados) eram as únicas pontes, e ela não alcança os outros departamentos.",a:()=>{scenarioSet("contido");sirFrame(0);}},
+ {t:"<b>Conclusão:</b> para impedir um alastramento, não desligue o mais <b>popular</b> — desligue o <b>articulador</b>. O ICDC encontra esses pontos automaticamente, no nível do Betweenness (padrão-ouro de ponte) e muito acima do grau. Explore à vontade os controles à direita.",a:()=>{exitSir();strat="ICDC";kSel=0;syncStrat();applyDemissao();}}
+];
+function syncStrat(){document.querySelectorAll("#stratBtns .btn").forEach(x=>x.classList.toggle("active",x.dataset.s===strat));document.getElementById("k").value=kSel;}
+function scenarioSet(s){scenario=s;document.getElementById("sirScenario").textContent=s==="baseline"?"Cenário: SEM demissão":"Cenário: COM demissão (ICDC top-3)";document.getElementById("sirScenario").classList.toggle("active",s==="contido");document.getElementById("sirStep").max=sirFrames().length-1;}
+let beat=-1,tourOn=false;
+function tourGo(i){if(i<0||i>=BEATS.length)return;beat=i;const b=BEATS[i];if(b.a)b.a();
+  document.getElementById("btext").innerHTML=b.t;document.getElementById("bprog").textContent=(i+1)+"/"+BEATS.length;
+  document.getElementById("bprev").disabled=i===0;document.getElementById("bnext").textContent=i===BEATS.length-1?"Encerrar ✓":"Próximo →";}
+function tourStart(){tourOn=true;document.getElementById("banner").classList.add("on");cy.fit(undefined,80);tourGo(0);}
+function tourEnd(){tourOn=false;document.getElementById("banner").classList.remove("on");cy.fit(undefined,30);document.getElementById("tourBtn").textContent="↻ Refazer tour";}
+document.getElementById("tourBtn").onclick=tourStart;
+document.getElementById("bnext").onclick=()=>{if(beat===BEATS.length-1)tourEnd();else tourGo(beat+1);};
+document.getElementById("bprev").onclick=()=>tourGo(beat-1);
+document.getElementById("bskip").onclick=tourEnd;
+document.addEventListener("keydown",e=>{if(!tourOn)return;if(e.key==="ArrowRight"||e.key==="Enter"){e.preventDefault();if(beat===BEATS.length-1)tourEnd();else tourGo(beat+1);}else if(e.key==="ArrowLeft"){e.preventDefault();tourGo(beat-1);}else if(e.key==="Escape")tourEnd();});
+
+// init
+applyColor();sizeByMetric("icdc");applyDemissao();cy.fit(undefined,30);
+</script>
+</body>
+</html>

@@ -1,0 +1,9 @@
+* text=auto
+*.java text eol=lf
+*.md   text eol=lf
+*.html text eol=lf
+*.js   text eol=lf
+*.py   text eol=lf
+
+# Entregável binário versionado — nunca normalizar como texto
+*.pdf binary
